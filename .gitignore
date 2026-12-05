@@ -13,5 +13,5 @@ desktop.ini
 node_modules/
 *.log
 
-# Anotações pessoais e arquivos temporários
+# Anotações e arquivos temporários
 CLAUDE.md

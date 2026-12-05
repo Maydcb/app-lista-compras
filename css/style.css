@@ -324,7 +324,11 @@ button {
   flex: 1;
   min-width: 0;
 }
-.brand .logo {
+.brand .iconbtn {
+  margin-left: -8px;
+  flex: none;
+}
+.logo {
   width: 42px;
   height: 42px;
   border-radius: 12px;
@@ -334,7 +338,7 @@ button {
   place-items: center;
   flex: none;
 }
-.brand .logo svg {
+.logo svg {
   width: 24px;
   height: 24px;
 }
@@ -346,6 +350,185 @@ button {
 }
 .brand small::first-letter {
   text-transform: uppercase;
+}
+/* Botão grande "Criar nova lista" */
+.createwrap {
+  text-align: center;
+  padding: 22px 0 26px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+.createbtn {
+  width: 132px;
+  height: 132px;
+  border-radius: 28px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 30%, transparent);
+  transition: transform 0.1s;
+}
+.createbtn:focus-visible {
+  outline: 3px solid var(--accent-soft);
+  outline-offset: 3px;
+}
+.createbtn:active {
+  transform: scale(0.96);
+}
+.createbtn .plus {
+  font-size: 52px;
+  font-weight: 400;
+  line-height: 0.9;
+}
+.hint {
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+  margin: 16px 8px 0;
+  line-height: 1.4;
+}
+/* Histórico */
+.sectitle {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0 0 10px;
+  letter-spacing: -0.01em;
+}
+.history {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.hrow {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 6px 10px 14px;
+  border-bottom: 1px solid var(--line2);
+  cursor: pointer;
+}
+.hrow:last-child {
+  border-bottom: 0;
+}
+.hrow:hover {
+  background: var(--line2);
+}
+.hmain {
+  min-width: 0;
+}
+.hname {
+  font-size: 17px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hsub {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.hside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.hdate {
+  font-size: 12px;
+  color: var(--muted);
+  padding-right: 8px;
+}
+/* Ícone de status: anel de progresso ou check cheio */
+.stat {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+}
+.stat svg {
+  width: 28px;
+  height: 28px;
+}
+.stat .trk,
+.stat .val {
+  fill: none;
+  stroke-width: 3;
+}
+.stat .trk {
+  stroke: var(--line);
+}
+.stat .val {
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+.stat.done {
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.stat.done svg {
+  width: 16px;
+  height: 16px;
+}
+/* Menu lateral (☰) */
+/* ".scrim.drawerscrim" (duas classes) vence a regra ".scrim" do modal */
+.scrim.drawerscrim {
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.drawer {
+  background: var(--card);
+  width: 78%;
+  max-width: 300px;
+  padding: 18px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: slidein 0.18s ease-out;
+}
+.dhead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  padding: 0 6px 16px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.drawer button {
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 500;
+}
+.drawer button:hover {
+  background: var(--line2);
+}
+.drawer button.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.dfoot {
+  margin-top: auto;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 6px;
+}
+@keyframes slidein {
+  from {
+    transform: translateX(-100%);
+  }
 }
 /* "Excluir concluídas": link discreto no fim da página */
 .cleanup {

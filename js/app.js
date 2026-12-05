@@ -11,6 +11,7 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>',
     pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+    menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
     cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2a1.8 1.8 0 001.8 1.4h8.4a1.8 1.8 0 001.8-1.4L21.5 7H6"/></svg>',
   };
   var COMMON = [
@@ -119,8 +120,12 @@
     return isNaN(n) ? null : n;
   }
   function isPick(it) {
-    var n = qnum(it.get);
-    return String(it.get || "").trim() !== "" && n !== 0;
+    var g = String(it.get || "").trim();
+    // Item adicionado à mão na lista ("extra"): se você o adicionou, é porque
+    // quer comprar, então conta como "a pegar" mesmo sem quantidade.
+    // Só deixa de contar se "Pegar" for preenchido com 0.
+    if (it.extra && g === "") return true;
+    return g !== "" && qnum(it.get) !== 0;
   }
   function fmtDate(ts) {
     if (!ts) return "";
@@ -486,10 +491,10 @@
 
   function header(title, back, menu, renameAct, brand) {
     var t = brand
-      ? // Cabeçalho da tela inicial: ícone do app + título + data de hoje
-        '<div class="brand"><span class="logo">' +
-        ICON.cart +
-        "</span><div><h1>" +
+      ? // Cabeçalho da tela inicial: menu ☰ + título + data de hoje
+        '<div class="brand"><button class="iconbtn" data-act="drawer" aria-label="Abrir menu">' +
+        ICON.menu +
+        "</button><div><h1>" +
         esc(title) +
         "</h1><small>" +
         esc(
@@ -551,152 +556,281 @@
         : A.name.localeCompare(B.name, "pt-BR");
     });
   }
+  // Tela inicial: botão grande "Criar nova lista" + Histórico das listas
   function viewHome() {
-    var h = header("Lista de Compras", false, null, null, true);
-    var nl = Object.keys(S.lists).length,
-      nt = Object.keys(S.templates).length;
-    h +=
-      '<div class="hometabs"><div class="seg">' +
-      '<button data-act="tab" data-v="lists" class="' +
-      (S.tab === "lists" ? "on" : "") +
-      '">Listas<b>' +
-      nl +
-      "</b></button>" +
-      '<button data-act="tab" data-v="templates" class="' +
-      (S.tab === "templates" ? "on" : "") +
-      '">Modelos<b>' +
-      nt +
-      "</b></button></div>" +
-      (S.readOnly
-        ? ""
-        : S.tab === "lists"
-          ? '<button class="btn primary" data-act="new-list">+ Nova lista</button>'
-          : '<button class="btn primary" data-act="new-tpl">+ Novo modelo</button>') +
-      "</div>";
+    if (S.tab === "templates") return viewTemplates();
+    var h = header("Lista de compras", false, null, null, true);
+    var nt = Object.keys(S.templates).length;
     if (!S.loaded && S.mode !== "local")
       return h + '<div class="loading">Carregando…</div>';
-    if (S.tab === "lists") {
-      if (!nl) {
-        h +=
-          '<div class="empty"><p>' +
-          (nt
-            ? "Nenhuma lista ainda. Gere uma a partir de um modelo."
-            : "Comece criando um <b>modelo</b> com tudo o que você costuma comprar. Depois é só gerar uma lista nova a cada ida ao mercado.") +
-          "</p>" +
-          (S.readOnly
-            ? ""
-            : nt
-              ? '<button class="btn primary" data-act="new-list">+ Nova lista</button>'
-              : '<button class="btn primary" data-act="new-tpl">Criar meu modelo</button>') +
-          "</div>";
-      } else {
-        var nDone = Object.keys(S.lists).filter(function (id) {
-          return isComplete(S.lists[id]);
-        }).length;
-        h +=
-          '<div class="cards">' +
-          sortedIds("lists")
-            .map(function (id) {
-              var l = S.lists[id],
-                st = listStats(l),
-                tpl = S.templates[l.templateId];
-              var sub =
-                st.pick > 0
-                  ? st.got + " de " + st.pick + " no carrinho"
-                  : st.total + " itens · nenhuma quantidade em “Pegar”";
-              return (
-                '<div class="card" role="button" tabindex="0" data-act="open-list" data-id="' +
-                esc(id) +
-                '"><div class="t"><span>' +
-                esc(l.name) +
-                "</span>" +
-                '<span class="cardr">' +
-                (isComplete(l) ? '<span class="tag">Concluída</span>' : "") +
-                (S.readOnly
-                  ? ""
-                  : '<button class="mv" data-act="rename-list" data-id="' +
-                    esc(id) +
-                    '" aria-label="Renomear lista">' +
-                    ICON.pen +
-                    "</button>" +
-                    '<button class="mv delmv" data-act="del-list" data-id="' +
-                    esc(id) +
-                    '" aria-label="Excluir lista">' +
-                    ICON.trash +
-                    "</button>") +
-                "</span></div>" +
-                '<div class="s">' +
-                esc(fmtDate(l.createdAt)) +
-                (tpl ? " · " + esc(tpl.name) : "") +
-                " · " +
-                esc(sub) +
-                "</div>" +
-                '<div class="bar"><i style="width:' +
-                st.pct +
-                '%"></i></div></div>'
-              );
-            })
-            .join("") +
-          "</div>";
-        // Ação secundária e destrutiva: discreta, no fim da página
-        if (nDone && !S.readOnly)
-          h +=
-            '<div class="cleanup"><button class="linkbtn" data-act="del-done">' +
-            ICON.trash +
-            "Excluir " +
-            nDone +
-            " lista" +
-            (nDone > 1 ? "s" : "") +
-            " concluída" +
-            (nDone > 1 ? "s" : "") +
-            "</button></div>";
-      }
-    } else {
-      if (!nt) {
-        h +=
-          '<div class="empty"><p>O modelo é a sua lista impressa: todos os itens de sempre, sem quantidades. Você gera uma lista nova a partir dele sempre que for às compras.</p>' +
-          (S.readOnly
-            ? ""
-            : '<button class="btn primary" data-act="new-tpl">Criar meu modelo</button>') +
-          "</div>";
-      } else {
-        h +=
-          '<div class="cards">' +
-          sortedIds("templates")
-            .map(function (id) {
-              var t = S.templates[id];
-              // O cartão é uma <div> (e não um <button>) porque um botão
-              // não pode ter outros botões dentro dele (lápis e lixeira).
-              return (
-                '<div class="card" role="button" tabindex="0" data-act="open-tpl" data-id="' +
-                esc(id) +
-                '"><div class="t"><span>' +
-                esc(t.name) +
-                "</span>" +
-                '<span class="cardr">' +
-                (S.readOnly
-                  ? ""
-                  : '<button class="mv" data-act="rename-tpl" data-id="' +
-                    esc(id) +
-                    '" aria-label="Renomear modelo">' +
-                    ICON.pen +
-                    "</button>" +
-                    '<button class="mv delmv" data-act="del-tpl" data-id="' +
-                    esc(id) +
-                    '" aria-label="Excluir modelo">' +
-                    ICON.trash +
-                    "</button>") +
-                "</span></div>" +
-                '<div class="s">' +
-                t.items.length +
-                " itens</div></div>"
-              );
-            })
-            .join("") +
-          "</div>";
-      }
+    if (!S.readOnly)
+      h +=
+        '<div class="createwrap"><button class="createbtn" data-act="new-list">' +
+        '<span class="plus">+</span><span>Criar nova lista</span></button>' +
+        (nt
+          ? ""
+          : '<p class="hint">Dica: em <b>☰ → Modelos</b> você cadastra os itens de sempre e gera listas a partir deles.</p>') +
+        "</div>";
+    h += '<h2 class="sectitle">Histórico</h2>';
+    var ids = sortedIds("lists");
+    if (!ids.length) {
+      h += '<p class="hint">Nenhuma lista ainda.</p>';
+      return h;
     }
+    var nDone = 0;
+    h +=
+      '<div class="history">' +
+      ids
+        .map(function (id) {
+          var l = S.lists[id],
+            st = listStats(l),
+            done = isComplete(l);
+          if (done) nDone++;
+          var sub =
+            st.pick > 0
+              ? st.got + " de " + st.pick + " no carrinho"
+              : st.total + " itens";
+          return (
+            '<div class="hrow" role="button" tabindex="0" data-act="open-list" data-id="' +
+            esc(id) +
+            '">' +
+            statusIcon(st, done) +
+            '<div class="hmain"><div class="hname">' +
+            esc(l.name) +
+            '</div><div class="hsub">' +
+            (done ? "Concluída" : esc(sub)) +
+            "</div></div>" +
+            '<div class="hside"><span class="hdate">' +
+            esc(fullDate(l.createdAt)) +
+            "</span>" +
+            (S.readOnly
+              ? ""
+              : '<button class="mv" data-act="list-more" data-id="' +
+                esc(id) +
+                '" aria-label="Opções da lista">' +
+                ICON.more +
+                "</button>") +
+            "</div></div>"
+          );
+        })
+        .join("") +
+      "</div>";
+    // Ação secundária e destrutiva: discreta, no fim da página
+    if (nDone && !S.readOnly)
+      h +=
+        '<div class="cleanup"><button class="linkbtn" data-act="del-done">' +
+        ICON.trash +
+        "Excluir " +
+        nDone +
+        " lista" +
+        (nDone > 1 ? "s" : "") +
+        " concluída" +
+        (nDone > 1 ? "s" : "") +
+        "</button></div>";
     return h;
+  }
+  // Ícone de status: check cheio = concluída; anel = progresso da lista
+  function statusIcon(st, done) {
+    if (done) return '<span class="stat done">' + ICON.check + "</span>";
+    var c = 2 * Math.PI * 9;
+    return (
+      '<span class="stat"><svg viewBox="0 0 24 24"><circle class="trk" cx="12" cy="12" r="9"/>' +
+      '<circle class="val" cx="12" cy="12" r="9" transform="rotate(-90 12 12)" stroke-dasharray="' +
+      ((c * st.pct) / 100).toFixed(1) +
+      " " +
+      c.toFixed(1) +
+      '"/></svg></span>'
+    );
+  }
+  function fullDate(ts) {
+    try {
+      return new Date(ts).toLocaleDateString("pt-BR");
+    } catch (e) {
+      return "";
+    }
+  }
+  // Página "Modelos" (aberta pelo menu ☰)
+  function viewTemplates() {
+    var h = header("Modelos", true);
+    var nt = Object.keys(S.templates).length;
+    if (!S.readOnly)
+      h +=
+        '<button class="btn primary block" data-act="new-tpl" style="margin-bottom:14px">+ Novo modelo</button>';
+    if (!nt) {
+      h +=
+        '<div class="empty"><p>O modelo é a sua lista impressa: todos os itens de sempre, sem quantidades. Ao criar uma lista nova, você escolhe de qual modelo ela parte.</p></div>';
+      return h;
+    }
+    h +=
+      '<div class="cards">' +
+      sortedIds("templates")
+        .map(function (id) {
+          var t = S.templates[id];
+          // O cartão é uma <div> (e não um <button>) porque um botão
+          // não pode ter outros botões dentro dele (lápis e lixeira).
+          return (
+            '<div class="card" role="button" tabindex="0" data-act="open-tpl" data-id="' +
+            esc(id) +
+            '"><div class="t"><span>' +
+            esc(t.name) +
+            "</span>" +
+            '<span class="cardr">' +
+            (S.readOnly
+              ? ""
+              : '<button class="mv" data-act="rename-tpl" data-id="' +
+                esc(id) +
+                '" aria-label="Renomear modelo">' +
+                ICON.pen +
+                "</button>" +
+                '<button class="mv delmv" data-act="del-tpl" data-id="' +
+                esc(id) +
+                '" aria-label="Excluir modelo">' +
+                ICON.trash +
+                "</button>") +
+            "</span></div>" +
+            '<div class="s">' +
+            t.items.length +
+            " itens</div></div>"
+          );
+        })
+        .join("") +
+      "</div>";
+    return h;
+  }
+  // Menu lateral (☰)
+  function openDrawer() {
+    $modal.innerHTML =
+      '<div class="scrim drawerscrim"><nav class="drawer" aria-label="Menu">' +
+      '<div class="dhead"><span class="logo">' +
+      ICON.cart +
+      "</span><b>Lista de compras</b></div>" +
+      '<button data-v="lists"' +
+      (S.tab === "lists" ? ' class="on"' : "") +
+      ">Listas</button>" +
+      '<button data-v="templates"' +
+      (S.tab === "templates" ? ' class="on"' : "") +
+      ">Modelos</button>" +
+      '<div class="dfoot">Seus dados ficam salvos neste aparelho.</div>' +
+      "</nav></div>";
+    var scrim = $modal.firstChild;
+    scrim.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-v]");
+      if (b) {
+        S.tab = b.getAttribute("data-v");
+        S.view = "home";
+        closeModal();
+        render();
+        window.scrollTo(0, 0);
+      } else if (e.target === scrim) closeModal();
+    });
+  }
+  // Menu ⋯ de cada linha do Histórico
+  function listMoreMenu(id) {
+    var l = S.lists[id];
+    if (!l) return;
+    openModal(
+      "<h3>" +
+        esc(l.name) +
+        '</h3><div class="menu">' +
+        '<button data-m="rename">Renomear lista</button>' +
+        '<button data-m="dup">Duplicar lista<small>com quantidades</small></button>' +
+        '<button data-m="base">Nova lista a partir desta<small>sem quantidades</small></button>' +
+        '<button data-m="tpl">Salvar como modelo</button>' +
+        '<button data-m="del" class="danger">Excluir lista</button></div>',
+      function (s) {
+        s.querySelector(".menu").onclick = function (e) {
+          var b = e.target.closest("button");
+          if (!b) return;
+          var m = b.getAttribute("data-m");
+          closeModal();
+          if (m === "rename") renameList(id);
+          else if (m === "dup") duplicateList(id);
+          else if (m === "base") newListFromList(id);
+          else if (m === "tpl") saveListAsTemplate(id);
+          else if (m === "del") deleteList(id);
+        };
+      },
+    );
+  }
+  // Cópia fiel: mesmos itens e quantidades, tudo desmarcado
+  function duplicateList(id) {
+    var l = S.lists[id];
+    if (!l) return;
+    var nid = uid(),
+      now = Date.now(),
+      c = clone(l);
+    c.name = l.name + " (cópia)";
+    c.createdAt = now;
+    c.updatedAt = now;
+    c.items.forEach(function (it) {
+      it.id = uid();
+      it.done = false;
+    });
+    S.lists[nid] = c;
+    markDirty("lists", nid);
+    openList(nid);
+  }
+  // Usa a lista como "pré-modelo": mesmos itens, quantidades em branco
+  function newListFromList(id) {
+    var l = S.lists[id];
+    if (!l) return;
+    promptDialog(
+      "Nova lista a partir de “" + l.name + "”",
+      "Compras " + today(),
+      "Criar",
+    ).then(
+      function (v) {
+        if (!v || !S.lists[id]) return;
+        var nid = uid(),
+          now = Date.now();
+        S.lists[nid] = {
+          name: v.slice(0, 120),
+          templateId: l.templateId,
+          createdAt: now,
+          updatedAt: now,
+          items: l.items
+            .filter(function (it) {
+              return it.name.trim();
+            })
+            .map(function (it) {
+              return { id: uid(), name: it.name, have: "", get: "", done: false };
+            }),
+        };
+        markDirty("lists", nid);
+        openList(nid);
+      },
+    );
+  }
+  // Transforma os itens da lista num modelo novo (só os nomes)
+  function saveListAsTemplate(id) {
+    var l = S.lists[id];
+    if (!l) return;
+    promptDialog("Nome do novo modelo", l.name, "Criar").then(function (v) {
+      if (!v || !S.lists[id]) return;
+      var tid = uid(),
+        now = Date.now(),
+        t = { name: v.slice(0, 120), createdAt: now, updatedAt: now, items: [] };
+      var seen = {};
+      l.items.forEach(function (it) {
+        var k = norm(it.name);
+        if (k && !seen[k]) {
+          seen[k] = 1;
+          t.items.push({ id: uid(), name: it.name.trim() });
+        }
+      });
+      S.templates[tid] = t;
+      markDirty("templates", tid);
+      render();
+      toast("Modelo “" + t.name + "” criado com " + t.items.length + " itens");
+    });
+  }
+  function openList(id) {
+    S.view = "list";
+    S.openId = id;
+    S.filter = "all";
+    S.editItems = false;
+    render();
+    window.scrollTo(0, 0);
   }
   function viewList() {
     var l = S.lists[S.openId],
@@ -1317,22 +1451,8 @@
             });
             markDirty("templates", l.templateId);
             toast(news.length + " item(ns) adicionado(s) a “" + t.name + "”");
-          } else if (m === "dup") {
-            var id = uid(),
-              now = Date.now();
-            var c = clone(l);
-            c.name = l.name + " (cópia)";
-            c.createdAt = now;
-            c.items.forEach(function (it) {
-              it.id = uid();
-              it.done = false;
-            });
-            S.lists[id] = c;
-            markDirty("lists", id);
-            S.openId = id;
-            render();
-            window.scrollTo(0, 0);
-          } else if (m === "del") deleteList(S.openId);
+          } else if (m === "dup") duplicateList(S.openId);
+          else if (m === "del") deleteList(S.openId);
         };
       },
     );
@@ -1445,6 +1565,7 @@
         have: "",
         get: "",
         done: false,
+        extra: true, // adicionado à mão: conta como "a pegar" (ver isPick)
       });
       markDirty("lists", S.openId);
       if (S.filter === "pick") S.filter = "all";
@@ -1526,6 +1647,10 @@
       renameList(id || S.openId);
     } else if (act === "del-list") {
       deleteList(id || S.openId);
+    } else if (act === "drawer") {
+      openDrawer();
+    } else if (act === "list-more") {
+      listMoreMenu(id);
     } else if (act === "rename-tpl") {
       renameTpl(id || S.openId);
     } else if (act === "del-tpl") {
@@ -1623,7 +1748,10 @@
   });
   $app.addEventListener("keydown", function (e) {
     var el = e.target;
-    if (e.key === "Enter" && el.classList.contains("card")) {
+    if (
+      e.key === "Enter" &&
+      (el.classList.contains("card") || el.classList.contains("hrow"))
+    ) {
       e.preventDefault();
       el.click();
     } else if (e.key === "Enter" && el.hasAttribute("data-add")) {
