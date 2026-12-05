@@ -1429,57 +1429,181 @@
     };
     return picked;
   }
-  // Botão "Categorias" dentro da lista/modelo: adiciona itens prontos
+  // Botão "Categorias" dentro da lista/modelo.
+  // Etapa 1: escolhe a categoria. Etapa 2: vê os itens dela, toca nos que quer
+  // e (na lista) define a quantidade com − / +. Pode passar por várias
+  // categorias antes de confirmar; no fim, "Adicionar" leva tudo de uma vez.
   function categoryDialog(kind) {
-    var target = kind === "list" ? S.lists[S.openId] : S.templates[S.openId];
+    var isList = kind === "list";
+    var target = isList ? S.lists[S.openId] : S.templates[S.openId];
     if (!target || S.readOnly) return;
-    openModal(
-      "<h3>Adicionar por categoria</h3>" +
-        "<p>Escolha uma ou mais categorias. Itens que já estão " +
-        (kind === "list" ? "na lista" : "no modelo") +
-        " não se repetem.</p>" +
-        catChipsHtml() +
-        '<div class="btns"><button class="btn" data-m="no">Cancelar</button>' +
-        '<button class="btn primary" data-m="ok" disabled>Adicionar</button></div>',
-      function (s) {
-        var ok = s.querySelector("[data-m=ok]");
-        var picked = bindCatChips(s, function () {
-          var novos = newCatNames(target, picked).length;
-          ok.disabled = !novos;
-          ok.textContent = novos
-            ? "Adicionar " + novos + " ite" + (novos > 1 ? "ns" : "m")
-            : "Adicionar";
-        });
-        s.querySelector("[data-m=no]").onclick = closeModal;
-        ok.onclick = function () {
-          var names = newCatNames(target, picked);
-          closeModal();
-          if (!names.length) return;
-          // Entram no topo (como o campo "Adicionar item…"), na ordem da categoria
-          var novos = names.map(function (n) {
-            return kind === "list"
-              ? { id: uid(), name: n, have: "", get: "", done: false }
-              : { id: uid(), name: n };
-          });
-          target.items = novos.concat(target.items);
-          markDirty(kind === "list" ? "lists" : "templates", S.openId);
-          if (kind === "list") S.filter = "todo"; // mostra a aba onde os itens entraram
-          render();
-          window.scrollTo(0, 0);
-          toast(names.length + " ite" + (names.length > 1 ? "ns adicionados" : "m adicionado"));
-        };
-      },
-    );
-  }
-  // Itens das categorias marcadas que ainda NÃO estão na lista/modelo
-  function newCatNames(target, picked) {
-    var have = {};
+    // Itens que já estão na lista/modelo (pelo nome normalizado)
+    var existing = {};
     target.items.forEach(function (it) {
-      have[norm(it.name)] = 1;
+      existing[norm(it.name)] = it;
     });
-    return catNames(picked).filter(function (n) {
-      return !have[norm(n)];
+    var qty = {}; // nome -> quantidade escolhida (no modelo: 1 = marcado)
+    var cur = null; // categoria aberta (null = tela das categorias)
+
+    function count(names) {
+      return names.filter(function (n) {
+        return qty[n] > 0;
+      }).length;
+    }
+    function allChosen() {
+      return Object.keys(qty).filter(function (n) {
+        return qty[n] > 0;
+      });
+    }
+    function catsHtml() {
+      return (
+        '<div class="catgrid">' +
+        CATEGORIES.map(function (c) {
+          var n = count(c.items);
+          return (
+            '<button data-cat="' +
+            c.k +
+            '"><span class="ce">' +
+            c.emoji +
+            "</span><span>" +
+            esc(c.label) +
+            "</span>" +
+            (n ? "<b>" + n + "</b>" : "") +
+            "</button>"
+          );
+        }).join("") +
+        "</div>"
+      );
+    }
+    function itemsHtml(c) {
+      return (
+        '<div class="catitems">' +
+        c.items
+          .map(function (name) {
+            var q = qty[name] || 0,
+              ex = existing[norm(name)],
+              tag = ex
+                ? '<small class="inlist">' +
+                  (isList ? "na lista" : "no modelo") +
+                  "</small>"
+                : "";
+            if (!isList) {
+              // Modelo: só marcar/desmarcar (modelo não tem quantidade)
+              return (
+                '<button class="ci' +
+                (q ? " on" : "") +
+                '" data-pick="' +
+                esc(name) +
+                '"' +
+                (ex ? " disabled" : "") +
+                '><span class="cbox">' +
+                ICON.check +
+                "</span><span class=\"cn\">" +
+                esc(name) +
+                "</span>" +
+                tag +
+                "</button>"
+              );
+            }
+            return (
+              '<div class="ci' +
+              (q ? " on" : "") +
+              '"><button class="cn" data-pick="' +
+              esc(name) +
+              '">' +
+              esc(name) +
+              tag +
+              "</button>" +
+              '<div class="cstep"><button data-dec="' +
+              esc(name) +
+              '" aria-label="Diminuir">−</button><span>' +
+              (q || "–") +
+              '</span><button data-inc="' +
+              esc(name) +
+              '" aria-label="Aumentar">+</button></div></div>'
+            );
+          })
+          .join("") +
+        "</div>"
+      );
+    }
+    function draw(s) {
+      var c = cur && CATEGORIES.filter(function (x) {
+        return x.k === cur;
+      })[0];
+      var n = allChosen().length;
+      s.innerHTML =
+        (c
+          ? '<div class="cathead"><button class="iconbtn" data-back="1" aria-label="Voltar às categorias">' +
+            ICON.back +
+            "</button><h3>" +
+            c.emoji +
+            " " +
+            esc(c.label) +
+            "</h3></div>" +
+            "<p>" +
+            (isList
+              ? "Toque no item e ajuste a quantidade com − / +."
+              : "Toque nos itens que quer no modelo.") +
+            "</p>" +
+            itemsHtml(c)
+          : "<h3>Adicionar por categoria</h3><p>Escolha uma categoria para ver os itens.</p>" +
+            catsHtml()) +
+        '<div class="btns"><button class="btn" data-m="no">Cancelar</button>' +
+        '<button class="btn primary" data-m="ok"' +
+        (n ? "" : " disabled") +
+        ">" +
+        (n ? "Adicionar " + n + " ite" + (n > 1 ? "ns" : "m") : "Adicionar") +
+        "</button></div>";
+    }
+    openModal("", function (s) {
+      draw(s);
+      s.onclick = function (e) {
+        var b = e.target.closest("button");
+        if (!b || b.disabled) return;
+        var name;
+        if (b.getAttribute("data-m") === "no") return closeModal();
+        if (b.getAttribute("data-m") === "ok") return finish();
+        if (b.hasAttribute("data-back")) cur = null;
+        else if (b.hasAttribute("data-cat")) cur = b.getAttribute("data-cat");
+        else if ((name = b.getAttribute("data-pick")) !== null) {
+          // Tocar no item: seleciona (1) ou, no modelo, desmarca
+          qty[name] = isList ? qty[name] || 1 : qty[name] ? 0 : 1;
+        } else if ((name = b.getAttribute("data-inc")) !== null) {
+          qty[name] = (qty[name] || 0) + 1;
+        } else if ((name = b.getAttribute("data-dec")) !== null) {
+          qty[name] = Math.max(0, (qty[name] || 0) - 1);
+        } else return;
+        var y = s.scrollTop;
+        draw(s);
+        s.scrollTop = y; // mantém a rolagem ao redesenhar
+      };
     });
+    function finish() {
+      var names = allChosen();
+      closeModal();
+      if (!names.length) return;
+      var novos = [];
+      names.forEach(function (n) {
+        var ex = existing[norm(n)];
+        if (ex) {
+          // Já está na lista: só atualiza a quantidade de "Pegar"
+          if (isList) ex.get = String(qty[n]);
+        } else {
+          novos.push(
+            isList
+              ? { id: uid(), name: n, have: "", get: String(qty[n]), done: false }
+              : { id: uid(), name: n },
+          );
+        }
+      });
+      target.items = novos.concat(target.items); // novos entram no topo
+      markDirty(isList ? "lists" : "templates", S.openId);
+      if (isList) S.filter = "todo";
+      render();
+      window.scrollTo(0, 0);
+      toast(names.length + " ite" + (names.length > 1 ? "ns adicionados" : "m adicionado"));
+    }
   }
   // Junta os itens das categorias marcadas, sem repetir
   function catNames(picked) {
