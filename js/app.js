@@ -69,6 +69,19 @@
     "Pasta de dente",
     "Desodorante",
   ];
+  // Conjuntos de itens pré-definidos, escolhidos ao criar uma lista nova.
+  // Para criar/editar uma categoria, basta mexer aqui.
+  var CATEGORIES = [
+    { k: "frutas", label: "Frutas", emoji: "🍎", items: ["Banana", "Maçã", "Laranja", "Limão", "Mamão", "Uva", "Abacaxi", "Melancia", "Morango", "Pera"] },
+    { k: "verduras", label: "Verduras e legumes", emoji: "🥬", items: ["Alface", "Tomate", "Cebola", "Alho", "Batata", "Cenoura", "Abobrinha", "Brócolis", "Pimentão", "Pepino", "Couve"] },
+    { k: "laticinios", label: "Laticínios", emoji: "🧀", items: ["Leite", "Queijo", "Iogurte", "Manteiga", "Requeijão", "Creme de leite", "Leite condensado"] },
+    { k: "carnes", label: "Carnes e ovos", emoji: "🥩", items: ["Carne moída", "Frango", "Bife", "Linguiça", "Peixe", "Ovos", "Presunto"] },
+    { k: "padaria", label: "Padaria", emoji: "🍞", items: ["Pão francês", "Pão de forma", "Bolo", "Biscoito", "Torrada"] },
+    { k: "mercearia", label: "Mercearia", emoji: "🍚", items: ["Arroz", "Feijão", "Macarrão", "Açúcar", "Café", "Sal", "Óleo", "Azeite", "Farinha de trigo", "Molho de tomate", "Achocolatado"] },
+    { k: "bebidas", label: "Bebidas", emoji: "🥤", items: ["Água", "Suco", "Refrigerante", "Cerveja", "Chá"] },
+    { k: "limpeza", label: "Limpeza", emoji: "🧽", items: ["Detergente", "Sabão em pó", "Amaciante", "Água sanitária", "Desinfetante", "Esponja", "Saco de lixo", "Papel toalha"] },
+    { k: "higiene", label: "Higiene", emoji: "🧴", items: ["Papel higiênico", "Sabonete", "Shampoo", "Condicionador", "Pasta de dente", "Escova de dente", "Desodorante", "Fio dental"] },
+  ];
 
   var S = {
     templates: {},
@@ -1155,7 +1168,9 @@
   }
 
   /* ---------- actions ---------- */
-  function createListFrom(tplId, name) {
+  // extraNames: nomes vindos das categorias escolhidas (adicionados ao final,
+  // sem repetir itens que o modelo já tem)
+  function createListFrom(tplId, name, extraNames) {
     var t = S.templates[tplId],
       id = uid(),
       now = Date.now();
@@ -1180,6 +1195,20 @@
             })
         : [],
     };
+    if (extraNames && extraNames.length) {
+      var items = S.lists[id].items,
+        seen = {};
+      items.forEach(function (it) {
+        seen[norm(it.name)] = 1;
+      });
+      extraNames.forEach(function (n) {
+        var k = norm(n);
+        if (k && !seen[k]) {
+          seen[k] = 1;
+          items.push({ id: uid(), name: n, have: "", get: "", done: false });
+        }
+      });
+    }
     markDirty("lists", id);
     S.view = "list";
     S.openId = id;
@@ -1221,6 +1250,21 @@
         '<div class="field" style="margin-bottom:4px"><span>Começar a partir de</span></div><div data-m="opts">' +
         opts() +
         "</div>" +
+        // Categorias de itens pré-definidos (pode escolher várias)
+        '<div class="field" style="margin:14px 0 6px"><span>Adicionar itens prontos <small data-m="ccount"></small></span></div>' +
+        '<div class="chips" data-m="cats">' +
+        CATEGORIES.map(function (c) {
+          return (
+            '<button type="button" class="chip" data-cat="' +
+            c.k +
+            '" aria-pressed="false">' +
+            c.emoji +
+            " " +
+            esc(c.label) +
+            "</button>"
+          );
+        }).join("") +
+        "</div>" +
         '<div class="btns"><button class="btn" data-m="no">Cancelar</button><button class="btn primary" data-m="ok">Criar lista</button></div>',
       function (s) {
         var box = s.querySelector("[data-m=opts]");
@@ -1230,16 +1274,44 @@
           sel = o.getAttribute("data-tid");
           box.innerHTML = opts();
         };
+        var picked = {};
+        var ccount = s.querySelector("[data-m=ccount]");
+        s.querySelector("[data-m=cats]").onclick = function (e) {
+          var c = e.target.closest(".chip");
+          if (!c) return;
+          var k = c.getAttribute("data-cat");
+          picked[k] = !picked[k];
+          c.classList.toggle("on", picked[k]);
+          c.setAttribute("aria-pressed", picked[k] ? "true" : "false");
+          var n = catNames(picked).length;
+          ccount.textContent = n ? "· " + n + " itens" : "";
+        };
         s.querySelector("[data-m=no]").onclick = closeModal;
         s.querySelector("[data-m=ok]").onclick = function () {
           var n =
             s.querySelector("[data-m=name]").value.trim() ||
             "Compras " + today();
           closeModal();
-          createListFrom(sel, n);
+          createListFrom(sel, n, catNames(picked));
         };
       },
     );
+  }
+  // Junta os itens das categorias marcadas, sem repetir
+  function catNames(picked) {
+    var out = [],
+      seen = {};
+    CATEGORIES.forEach(function (c) {
+      if (!picked[c.k]) return;
+      c.items.forEach(function (n) {
+        var k = norm(n);
+        if (!seen[k]) {
+          seen[k] = 1;
+          out.push(n);
+        }
+      });
+    });
+    return out;
   }
   function deleteList(id) {
     var l = S.lists[id];
