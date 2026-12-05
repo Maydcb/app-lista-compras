@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Lista de Compras</title>
+    <!--
+      Aplica o tema salvo (claro/escuro) ANTES de desenhar a página.
+      Fica aqui no <head>, e não no app.js (que carrega depois), para a
+      tela não "piscar" no tema errado ao abrir.
+    -->
+    <script>
+      try {
+        var t = localStorage.getItem("lista-compras-tema");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    </script>
     <!-- Ícone na aba do navegador e na tela inicial do celular -->
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="icons/icon-192.png" type="image/png" />

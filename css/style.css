@@ -13,8 +13,28 @@
   --danger-soft: #fbe9e1;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.04);
 }
+/*
+  Tema escuro. Vale em dois casos:
+  1) o sistema está no escuro E a pessoa não escolheu "claro" no app;
+  2) a pessoa escolheu "escuro" no botão (atributo data-theme="dark" no <html>).
+  As duas regras abaixo têm os mesmos valores, de propósito.
+*/
+:root[data-theme="dark"] {
+  --bg: #11161c;
+  --card: #19202a;
+  --ink: #e8edf3;
+  --muted: #97a3b0;
+  --line: #2a3441;
+  --line2: #212a35;
+  --accent: #4aa8ee;
+  --accent-ink: #061a2b;
+  --accent-soft: #14304a;
+  --danger: #f08a5d;
+  --danger-soft: #3a2219;
+  --shadow: none;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     /* No escuro, um azul mais claro para manter o contraste */
     --bg: #11161c;
     --card: #19202a;
@@ -684,10 +704,11 @@ button {
 .row,
 .thead {
   display: grid;
-  grid-template-columns: 40px 1fr 74px 74px;
+  /* check | nome | Casa [−n+] | Pegar [−n+] */
+  grid-template-columns: 34px 1fr 86px 86px;
   align-items: center;
-  gap: 6px;
-  padding: 0 10px 0 6px;
+  gap: 4px;
+  padding: 0 6px 0 4px;
 }
 .thead {
   font-size: 11.5px;
@@ -760,8 +781,44 @@ button {
   text-decoration-thickness: 2px;
   color: var(--muted);
 }
-.row.done .qty {
+.row.done .qty,
+.row.done .sb {
   opacity: 0.45;
+}
+/* Bloco de quantidade: [−] [campo] [+] */
+.step {
+  display: grid;
+  grid-template-columns: 26px 1fr 26px;
+  align-items: center;
+}
+.step .qty {
+  height: 34px;
+  padding: 0 2px;
+  min-width: 0;
+}
+.sb {
+  height: 34px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--muted);
+  border-radius: 8px;
+  touch-action: manipulation; /* evita zoom com toque duplo no celular */
+  user-select: none;
+}
+.sb:hover {
+  background: var(--line2);
+  color: var(--ink);
+}
+.sb:active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.step-get .sb {
+  color: var(--accent);
+}
+.sb:disabled {
+  opacity: 0.3;
 }
 .qty {
   width: 100%;
@@ -861,13 +918,12 @@ textarea:focus {
   width: 18px;
   height: 18px;
 }
+/* Campo "Adicionar item…": fica no cabeçalho fixo, no topo da tela */
 .addrow {
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 10px;
-  border-top: 1px solid var(--line);
-  background: var(--line2);
+  padding: 0 0 10px;
 }
 .addrow input {
   flex: 1;

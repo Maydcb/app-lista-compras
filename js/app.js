@@ -11,6 +11,8 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>',
     pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>',
     share:
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>',
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a8 8 0 01-11.8 7L4 20l1.5-4.1A8 8 0 1120 11.5z"/></svg>',
@@ -512,6 +514,35 @@
     }, 0);
   });
 
+  /* ---------- tema claro/escuro ---------- */
+  var THEME_KEY = "lista-compras-tema";
+  // O tema que está valendo agora: a escolha salva ou, sem escolha, o do sistema
+  function isDark() {
+    var t = document.documentElement.getAttribute("data-theme");
+    if (t) return t === "dark";
+    return !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+  }
+  function toggleTheme() {
+    var t = isDark() ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", t);
+    try {
+      localStorage.setItem(THEME_KEY, t);
+    } catch (e) {}
+    syncThemeColor();
+    render();
+  }
+  // Cor da barra do navegador no celular acompanha o tema escolhido
+  function syncThemeColor() {
+    var c = isDark() ? "#11161c" : "#f3f6f9";
+    [].forEach.call(
+      document.querySelectorAll('meta[name="theme-color"]'),
+      function (m) {
+        m.setAttribute("content", c);
+      },
+    );
+  }
+  if (document.documentElement.getAttribute("data-theme")) syncThemeColor();
+
   function header(title, back, menu, renameAct, brand) {
     var t = brand
       ? // Cabeçalho da tela inicial: menu ☰ + título + data de hoje
@@ -546,6 +577,16 @@
         : "") +
       t +
       '<span class="sync" id="sync"></span>' +
+      // Botão de tema (só na tela inicial, no canto superior direito)
+      (brand
+        ? '<button class="iconbtn" data-act="theme" aria-label="' +
+          (isDark() ? "Usar tema claro" : "Usar tema escuro") +
+          '" title="' +
+          (isDark() ? "Tema claro" : "Tema escuro") +
+          '">' +
+          (isDark() ? ICON.sun : ICON.moon) +
+          "</button>"
+        : "") +
       (menu
         ? '<button class="iconbtn" data-act="' +
           menu +
@@ -869,7 +910,9 @@
       st.pct +
       '%"></i></div><span id="ptxt">' +
       progText(st) +
-      "</span></div></div>";
+      "</span></div>" +
+      addRow("list") +
+      "</div>";
     var items =
       S.filter === "pick"
         ? l.items.filter(function (it) {
@@ -953,21 +996,47 @@
           '">' +
           first +
           name +
-          '<input class="qty" data-f="have" data-id="' +
-          esc(it.id) +
-          '" value="' +
-          esc(it.have) +
-          '" inputmode="decimal" placeholder="–" aria-label="Tem em casa"' +
-          ro +
-          ">" +
-          '<input class="qty" data-f="get" data-id="' +
-          esc(it.id) +
-          '" value="' +
-          esc(it.get) +
-          '" inputmode="decimal" placeholder="–" aria-label="Pegar"' +
-          ro +
-          "></div>"
+          stepper(it, "have", "Tem em casa") +
+          stepper(it, "get", "Pegar") +
+          "</div>"
         );
+    }
+    // Bloco de quantidade: [−] [campo] [+]. O campo continua digitável.
+    function stepper(it, f, label) {
+      var id = esc(it.id);
+      return (
+        '<div class="step step-' +
+        f +
+        '"><button class="sb" data-act="qty-dec" data-f="' +
+        f +
+        '" data-id="' +
+        id +
+        '" aria-label="Diminuir ' +
+        label +
+        '"' +
+        ro +
+        ">−</button>" +
+        '<input class="qty" data-f="' +
+        f +
+        '" data-id="' +
+        id +
+        '" value="' +
+        esc(it[f]) +
+        '" inputmode="decimal" placeholder="–" aria-label="' +
+        label +
+        '"' +
+        ro +
+        ">" +
+        '<button class="sb" data-act="qty-inc" data-f="' +
+        f +
+        '" data-id="' +
+        id +
+        '" aria-label="Aumentar ' +
+        label +
+        '"' +
+        ro +
+        ">+</button></div>"
+      );
     }
     h += todo.map(rowHtml).join("");
     if (inCart.length) {
@@ -983,11 +1052,19 @@
         "</button>";
       if (S.cartOpen) h += inCart.map(rowHtml).join("");
     }
-    if (!S.readOnly)
-      h +=
-        '<div class="addrow"><input data-add="list" placeholder="Adicionar item…" enterkeyhint="done"><button class="btn primary small" data-act="add-list">Adicionar</button></div>';
     h += "</div>";
     return h;
+  }
+  // Campo "Adicionar item…" (fica dentro do cabeçalho fixo, no topo)
+  function addRow(kind) {
+    if (S.readOnly) return "";
+    return (
+      '<div class="addrow"><input data-add="' +
+      kind +
+      '" placeholder="Adicionar item…" enterkeyhint="done"><button class="btn primary small" data-act="add-' +
+      kind +
+      '">Adicionar</button></div>'
+    );
   }
   function progText(st) {
     if (!st.total) return "";
@@ -1023,7 +1100,11 @@
   function viewTpl() {
     var t = S.templates[S.openId],
       ro = S.readOnly ? " disabled" : "";
-    var h = header("Modelo", true, "tpl-menu");
+    var h =
+      '<div class="stickyhead">' +
+      header("Modelo", true, "tpl-menu") +
+      addRow("tpl") +
+      "</div>";
     h +=
       '<label class="field"><span>Nome do modelo</span><input data-f="tpl-name" value="' +
       esc(t.name) +
@@ -1081,9 +1162,6 @@
         );
       })
       .join("");
-    if (!S.readOnly)
-      h +=
-        '<div class="addrow"><input data-add="tpl" placeholder="Adicionar item…" enterkeyhint="done"><button class="btn primary small" data-act="add-tpl">Adicionar</button></div>';
     h += "</div>";
     return h;
   }
@@ -1725,6 +1803,15 @@
       },
     );
   }
+  // Pergunta antes de remover um item (evita exclusão por toque acidental)
+  function confirmItemDelete(name) {
+    return confirmDialog(
+      "Remover item?",
+      "“" + (name || "(sem nome)") + "” será removido.",
+      "Remover",
+      true,
+    );
+  }
   function addFromInput(kind) {
     var inp = $app.querySelector('[data-add="' + kind + '"]');
     if (!inp) return;
@@ -1733,8 +1820,10 @@
       inp.focus();
       return;
     }
+    // O campo fica no topo, então o item novo entra no TOPO da lista,
+    // logo abaixo do campo, para a pessoa ver que ele foi adicionado.
     if (kind === "list") {
-      S.lists[S.openId].items.push({
+      S.lists[S.openId].items.unshift({
         id: uid(),
         name: v,
         have: "",
@@ -1751,9 +1840,11 @@
         inp.select();
         return;
       }
+      t.items.unshift(t.items.pop()); // addNames põe no fim; trazemos para o topo
       markDirty("templates", S.openId);
     }
     render();
+    window.scrollTo(0, 0);
     var n = $app.querySelector('[data-add="' + kind + '"]');
     if (n) {
       n.focus();
@@ -1822,6 +1913,8 @@
       renameList(id || S.openId);
     } else if (act === "del-list") {
       deleteList(id || S.openId);
+    } else if (act === "theme") {
+      toggleTheme();
     } else if (act === "drawer") {
       openDrawer();
     } else if (act === "list-more") {
@@ -1844,17 +1937,38 @@
       markDirty("lists", S.openId);
       // Redesenha a tela para o item mudar de seção (lista ↔ "No carrinho")
       render();
+    } else if (act === "qty-inc" || act === "qty-dec") {
+      if (S.readOnly) return;
+      var lq = S.lists[S.openId],
+        iq = findItem(lq.items, id);
+      if (iq < 0) return;
+      var itq = lq.items[iq],
+        fq = el.getAttribute("data-f"),
+        cur = qnum(itq[fq]) || 0,
+        nv = Math.max(0, act === "qty-inc" ? cur + 1 : cur - 1);
+      nv = Math.round(nv * 100) / 100; // evita 1.4999999 com decimais
+      // "Pegar" em 0 volta a ficar vazio (–); "Casa" guarda o 0 ("não tenho")
+      itq[fq] = fq === "get" && nv === 0 ? "" : String(nv).replace(".", ",");
+      markDirty("lists", S.openId);
+      var rowq = el.closest(".row"),
+        inpq = rowq && rowq.querySelector('.qty[data-f="' + fq + '"]');
+      if (inpq) inpq.value = itq[fq];
+      if (rowq) rowq.classList.toggle("pick", isPick(itq) && !itq.done);
+      updateProgress();
     } else if (act === "toggle-cart") {
       S.cartOpen = !S.cartOpen;
       render();
     } else if (act === "del-item") {
       var l2 = S.lists[S.openId],
         j = findItem(l2.items, id);
-      if (j >= 0) {
-        l2.items.splice(j, 1);
+      if (j < 0) return;
+      confirmItemDelete(l2.items[j].name).then(function (ok) {
+        var k2 = findItem(l2.items, id); // procura de novo: a lista pode ter mudado
+        if (!ok || k2 < 0) return;
+        l2.items.splice(k2, 1);
         markDirty("lists", S.openId);
         render();
-      }
+      });
     } else if (act === "add-list") {
       addFromInput("list");
     } else if (act === "add-tpl") {
@@ -1876,11 +1990,14 @@
     } else if (act === "tpl-del") {
       var t2 = S.templates[S.openId],
         q = findItem(t2.items, id);
-      if (q >= 0) {
-        t2.items.splice(q, 1);
+      if (q < 0) return;
+      confirmItemDelete(t2.items[q].name).then(function (ok) {
+        var q2 = findItem(t2.items, id);
+        if (!ok || q2 < 0) return;
+        t2.items.splice(q2, 1);
         markDirty("templates", S.openId);
         render();
-      }
+      });
     } else if (act === "bulk-add") {
       bulkDialog();
     } else if (act === "add-common") {
