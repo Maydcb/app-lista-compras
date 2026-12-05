@@ -340,12 +340,11 @@ button {
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px; /* medidas do protótipo: ☰ 14px, logo 62px, título 114px */
   flex: 1;
   min-width: 0;
 }
 .brand .iconbtn {
-  margin-left: -8px;
   flex: none;
 }
 .logo {
@@ -932,16 +931,8 @@ button {
 .row:last-of-type {
   border-bottom: 0;
 }
-.row.pick::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
-}
+/* (A barrinha azul à esquerda dos itens "a pegar" saiu: o protótipo do
+   Figma destaca só pela caixa azul da coluna "Pegar".) */
 .chk {
   width: 28px;
   height: 28px;

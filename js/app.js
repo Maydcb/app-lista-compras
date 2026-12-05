@@ -601,7 +601,9 @@
       ? // Cabeçalho da tela inicial: menu ☰ + título + data de hoje
         '<div class="brand"><button class="iconbtn" data-act="drawer" aria-label="Abrir menu">' +
         ICON.menu +
-        "</button><div><h1>" +
+        '</button><span class="logo">' +
+        ICON.cart +
+        "</span><div><h1>" +
         esc(title) +
         "</h1><small>" +
         esc(
@@ -2157,23 +2159,25 @@
     } else if (act === "new-list") {
       newListDialog();
     } else if (act === "new-tpl") {
-      var nid = uid(),
-        now = Date.now();
-      S.templates[nid] = {
-        name: "Minha lista",
-        createdAt: now,
-        updatedAt: now,
-        items: [],
-      };
-      markDirty("templates", nid);
-      S.view = "tpl";
-      S.openId = nid;
-      render();
-      var f = $app.querySelector('[data-f="tpl-name"]');
-      if (f) {
-        f.focus();
-        f.select();
-      }
+      // Como no protótipo: primeiro pergunta o nome, depois abre o modelo
+      promptDialog("Nome do novo modelo", "", "Criar").then(function (nome) {
+        if (!nome) return;
+        var nid = uid(),
+          now = Date.now();
+        S.templates[nid] = {
+          name: nome.slice(0, 120),
+          createdAt: now,
+          updatedAt: now,
+          items: [],
+        };
+        markDirty("templates", nid);
+        S.view = "tpl";
+        S.openId = nid;
+        render();
+        window.scrollTo(0, 0);
+        var f = $app.querySelector('[data-add="tpl"]');
+        if (f) f.focus();
+      });
     } else if (act === "open-list") {
       S.view = "list";
       S.openId = id;
