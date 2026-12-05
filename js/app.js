@@ -12,6 +12,7 @@
     pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
     grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
+    sort: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>',
     sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
     moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>',
     share:
@@ -530,6 +531,43 @@
   });
 
   /* ---------- tema claro/escuro ---------- */
+  /* ---------- ordem dos itens da lista ---------- */
+  // "recent": ordem de cadastro, mais recente primeiro (itens novos já entram
+  // no topo do array, então é a ordem guardada); "az": alfabética.
+  var SORT_KEY = "lista-compras-ordem";
+  try {
+    S.sort = localStorage.getItem(SORT_KEY) === "az" ? "az" : "recent";
+  } catch (e) {
+    S.sort = "recent";
+  }
+  function sortItems(arr) {
+    if (S.sort !== "az") return arr;
+    return arr.slice().sort(function (a, b) {
+      // localeCompare em pt-BR: "Açúcar" fica junto do "A", sem ligar p/ acento
+      return a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" });
+    });
+  }
+  function toggleSort() {
+    S.sort = S.sort === "az" ? "recent" : "az";
+    try {
+      localStorage.setItem(SORT_KEY, S.sort);
+    } catch (e) {}
+    render();
+    toast(S.sort === "az" ? "Ordem alfabética (A–Z)" : "Mais recentes primeiro");
+  }
+  // Depois de adicionar: rola até o(s) item(ns) novo(s) e destaca por um
+  // instante, para a pessoa ver onde ele entrou (no A–Z pode ser no meio!)
+  function showNewItems(ids) {
+    var first = null;
+    ids.forEach(function (id) {
+      var row = $app.querySelector('[data-row="' + id + '"]');
+      if (!row) return;
+      row.classList.add("justadded");
+      if (!first) first = row;
+    });
+    if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   var THEME_KEY = "lista-compras-tema";
   // O tema que está valendo agora: a escolha salva ou, sem escolha, o do sistema
   function isDark() {
@@ -936,7 +974,7 @@
         return it.done;
       }),
       onCart = S.filter === "cart",
-      items = onCart ? inCart : todo;
+      items = sortItems(onCart ? inCart : todo);
     h +=
       '<div class="toolbar"><div class="seg listtabs">' +
       '<button data-act="filter" data-v="todo" class="' +
@@ -959,7 +997,14 @@
       "</div>";
     h += '<div id="donebox">' + doneBox(l) + "</div>";
     h +=
-      '<div class="table"><div class="thead"><span></span><span>Comprar</span><span>Casa</span><span class="hpick">Pegar</span></div>';
+      '<div class="table"><div class="thead"><span></span><span>' +
+      // Tocar em "Comprar" alterna a ordem: recentes primeiro ↔ A–Z
+      '<button class="sorth" data-act="sort" aria-label="Mudar a ordem dos itens">Comprar <small>' +
+      (S.sort === "az" ? "A–Z" : "recentes") +
+      " " +
+      ICON.sort +
+      "</small></button>" +
+      '</span><span>Casa</span><span class="hpick">Pegar</span></div>';
     if (!items.length) {
       h +=
         '<div class="hiddeninfo">' +
@@ -1584,11 +1629,15 @@
       closeModal();
       if (!names.length) return;
       var novos = [];
+      var touched = []; // ids para destacar depois
       names.forEach(function (n) {
         var ex = existing[norm(n)];
         if (ex) {
           // Já está na lista: só atualiza a quantidade de "Pegar"
-          if (isList) ex.get = String(qty[n]);
+          if (isList) {
+            ex.get = String(qty[n]);
+            touched.push(ex.id);
+          }
         } else {
           novos.push(
             isList
@@ -1601,7 +1650,15 @@
       markDirty(isList ? "lists" : "templates", S.openId);
       if (isList) S.filter = "todo";
       render();
-      window.scrollTo(0, 0);
+      if (isList)
+        showNewItems(
+          novos
+            .map(function (x) {
+              return x.id;
+            })
+            .concat(touched),
+        );
+      else window.scrollTo(0, 0);
       toast(names.length + " ite" + (names.length > 1 ? "ns adicionados" : "m adicionado"));
     }
   }
@@ -2050,11 +2107,13 @@
       inp.focus();
       return;
     }
-    // O campo fica no topo, então o item novo entra no TOPO da lista,
-    // logo abaixo do campo, para a pessoa ver que ele foi adicionado.
+    // O item novo entra no TOPO do array (= "mais recente primeiro").
+    // Na ordem A–Z ele pode aparecer no meio: por isso, depois de desenhar,
+    // rolamos até ele e o destacamos (showNewItems).
+    var newId = uid();
     if (kind === "list") {
       S.lists[S.openId].items.unshift({
-        id: uid(),
+        id: newId,
         name: v,
         have: "",
         get: "",
@@ -2074,11 +2133,12 @@
       markDirty("templates", S.openId);
     }
     render();
-    window.scrollTo(0, 0);
     var n = $app.querySelector('[data-add="' + kind + '"]');
-    if (n) {
-      n.focus();
-    }
+    // preventScroll: o campo está no cabeçalho fixo; focar nele não deve
+    // "puxar" a página de volta para o topo
+    if (n) n.focus({ preventScroll: true });
+    if (kind === "list") showNewItems([newId]);
+    else window.scrollTo(0, 0);
   }
   function findItem(arr, id) {
     for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return i;
@@ -2143,6 +2203,8 @@
       renameList(id || S.openId);
     } else if (act === "del-list") {
       deleteList(id || S.openId);
+    } else if (act === "sort") {
+      toggleSort();
     } else if (act === "theme") {
       toggleTheme();
     } else if (act === "drawer") {

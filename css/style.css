@@ -883,6 +883,47 @@ button {
 .thead .hpick {
   color: var(--accent);
 }
+/* "Comprar" vira um botão que muda a ordem */
+.sorth {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: 6px;
+}
+.sorth:hover {
+  background: var(--line2);
+}
+.sorth small {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--accent);
+}
+.sorth svg {
+  width: 12px;
+  height: 12px;
+}
+/* Item recém-adicionado: brilha por um instante para a pessoa achar */
+.row.justadded {
+  animation: justadded 1.8s ease-out;
+}
+@keyframes justadded {
+  0%,
+  40% {
+    background: var(--accent-soft);
+    box-shadow: inset 4px 0 0 var(--accent);
+  }
+}
 .row {
   min-height: 50px;
   border-bottom: 1px solid var(--line2);
