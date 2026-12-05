@@ -550,6 +550,21 @@ button {
     transform: translateX(-100%);
   }
 }
+/* Botão "Categorias" ao lado do campo de adicionar */
+.catbtn svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+@media (max-width: 440px) {
+  /* No celular, só o ícone, para sobrar espaço para o campo */
+  .catbtn span {
+    display: none;
+  }
+  .catbtn {
+    padding: 6px 8px;
+  }
+}
 /* Categorias de itens prontos (diálogo "Nova lista") */
 .chips {
   display: flex;
@@ -771,7 +786,6 @@ button {
 }
 .name {
   padding: 13px 0;
-  cursor: pointer;
   user-select: none;
   word-break: break-word;
   line-height: 1.25;
@@ -862,36 +876,6 @@ textarea:focus {
   background: transparent;
   border-color: var(--line);
   color: var(--muted);
-}
-/* Separador da seção "No carrinho" */
-.carthead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 10px 14px;
-  background: var(--line2);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--muted);
-  text-align: left;
-}
-.carthead span {
-  flex: 1;
-}
-.carthead svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-.carthead svg:last-child {
-  transition: transform 0.15s;
-  transform: rotate(-90deg);
-}
-.carthead.open svg:last-child {
-  transform: none;
 }
 .txt {
   width: 100%;
@@ -1131,6 +1115,83 @@ textarea {
   font-size: 14px;
   z-index: 60;
   animation: up 0.18s;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+}
+/* Botão "Desfazer" dentro do aviso */
+.toast button {
+  color: var(--accent-soft);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 4px 2px;
+  flex: none;
+}
+
+/* Abas "A pegar" / "No carrinho" */
+.listtabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.listtabs svg {
+  width: 16px;
+  height: 16px;
+}
+/* A aba "No carrinho" dá um "pulinho" quando recebe um item */
+#carttab.bump {
+  animation: bump 0.45s ease-out;
+}
+@keyframes bump {
+  30% {
+    transform: scale(1.12);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+}
+/* Item indo para o carrinho: o círculo se preenche e a linha
+   desliza para a direita, some e "fecha" o espaço */
+.row.going .chk {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  transform: scale(1.15);
+}
+.row.going .chk svg {
+  opacity: 1;
+}
+.row.going {
+  animation: toCart 0.42s ease-in forwards;
+  pointer-events: none;
+}
+.row.goingback {
+  animation: fromCart 0.42s ease-in forwards;
+  pointer-events: none;
+}
+@keyframes toCart {
+  0%,
+  35% {
+    transform: none;
+    opacity: 1;
+    max-height: 80px;
+  }
+  100% {
+    transform: translateX(60%);
+    opacity: 0;
+    max-height: 0;
+    min-height: 0;
+  }
+}
+@keyframes fromCart {
+  100% {
+    transform: translateX(-60%);
+    opacity: 0;
+    max-height: 0;
+    min-height: 0;
+  }
 }
 @keyframes fade {
   from {

@@ -11,6 +11,7 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>',
     pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+    grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
     sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
     moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>',
     share:
@@ -93,7 +94,6 @@
     openId: null,
     filter: "all",
     editItems: false,
-    cartOpen: true, // seção "No carrinho" aberta ou recolhida
     loaded: false,
     mode: "starting",
     readOnly: false,
@@ -248,17 +248,32 @@
     var st = listStats(l);
     return st.base > 0 && st.got === st.base;
   }
-  function toast(msg) {
+  // Aviso rápido no rodapé. Opcional: um botão de ação (ex.: "Desfazer").
+  function toast(msg, actionLabel, onAction) {
     [].forEach.call(document.querySelectorAll(".toast"), function (x) {
       x.remove();
     });
     var t = document.createElement("div");
     t.className = "toast";
-    t.textContent = msg;
+    var span = document.createElement("span");
+    span.textContent = msg;
+    t.appendChild(span);
+    if (actionLabel) {
+      var b = document.createElement("button");
+      b.textContent = actionLabel;
+      b.onclick = function () {
+        t.remove();
+        onAction();
+      };
+      t.appendChild(b);
+    }
     document.body.appendChild(t);
-    setTimeout(function () {
-      t.remove();
-    }, 2200);
+    setTimeout(
+      function () {
+        t.remove();
+      },
+      actionLabel ? 4500 : 2200,
+    );
   }
 
   /* ---------- storage ---------- */
@@ -893,7 +908,7 @@
   function openList(id) {
     S.view = "list";
     S.openId = id;
-    S.filter = "all";
+    S.filter = "todo";
     S.editItems = false;
     render();
     window.scrollTo(0, 0);
@@ -913,39 +928,33 @@
       "</span></div>" +
       addRow("list") +
       "</div>";
-    var items =
-      S.filter === "pick"
-        ? l.items.filter(function (it) {
-            return isPick(it) || it.done;
-          })
-        : l.items;
-    // Fora do modo de edição, os itens já pegos descem para "No carrinho"
-    var todo = S.editItems
-        ? items
-        : items.filter(function (it) {
-            return !it.done;
-          }),
-      inCart = S.editItems
-        ? []
-        : items.filter(function (it) {
-            return it.done;
-          });
+    // Duas abas: "A pegar" (ainda não pegos) e "No carrinho" (já pegos)
+    var todo = l.items.filter(function (it) {
+        return !it.done;
+      }),
+      inCart = l.items.filter(function (it) {
+        return it.done;
+      }),
+      onCart = S.filter === "cart",
+      items = onCart ? inCart : todo;
     h +=
-      '<div class="toolbar"><div class="seg">' +
-      '<button data-act="filter" data-v="all" class="' +
-      (S.filter === "all" ? "on" : "") +
-      '">Todos<b>' +
-      st.total +
+      '<div class="toolbar"><div class="seg listtabs">' +
+      '<button data-act="filter" data-v="todo" class="' +
+      (onCart ? "" : "on") +
+      '">A pegar<b>' +
+      todo.length +
       "</b></button>" +
-      '<button data-act="filter" data-v="pick" class="' +
-      (S.filter === "pick" ? "on" : "") +
-      '">A pegar<b id="npick">' +
-      st.pick +
+      '<button data-act="filter" data-v="cart" id="carttab" class="' +
+      (onCart ? "on" : "") +
+      '">' +
+      ICON.cart +
+      "No carrinho<b>" +
+      inCart.length +
       "</b></button></div>" +
       (S.readOnly
         ? ""
         : '<button class="btn small" data-act="edit-items">' +
-          (S.editItems ? "Concluir edição" : "Editar itens") +
+          (S.editItems ? "Concluir" : "Editar") +
           "</button>") +
       "</div>";
     h += '<div id="donebox">' + doneBox(l) + "</div>";
@@ -954,9 +963,11 @@
     if (!items.length) {
       h +=
         '<div class="hiddeninfo">' +
-        (S.filter === "pick"
-          ? "Nenhum item com quantidade em “Pegar” ainda. Preencha em “Todos”."
-          : "Lista vazia. Adicione itens abaixo.") +
+        (!l.items.length
+          ? "Lista vazia. Adicione itens no campo acima ou toque em “Categorias”."
+          : onCart
+            ? "Nada no carrinho ainda. Quando pegar um item, toque no círculo ao lado dele."
+            : "Tudo no carrinho! 🎉") +
         "</div>";
     }
     function rowHtml(it) {
@@ -972,7 +983,9 @@
             "</button>"
           : '<button class="chk" data-act="toggle" data-id="' +
             esc(it.id) +
-            '" aria-label="Marcar como pego"' +
+            '" aria-label="' +
+            (it.done ? "Tirar do carrinho" : "Colocar no carrinho") +
+            '"' +
             ro +
             ">" +
             ICON.check +
@@ -983,11 +996,8 @@
             '" value="' +
             esc(it.name) +
             '" placeholder="Nome do item">'
-          : '<span class="name" data-act="toggle" data-id="' +
-            esc(it.id) +
-            '">' +
-            esc(it.name || "(sem nome)") +
-            "</span>";
+          : // Só o círculo marca; tocar no nome não faz nada (evita toques sem querer)
+            '<span class="name">' + esc(it.name || "(sem nome)") + "</span>";
         return (
           '<div class="' +
           cls +
@@ -1038,20 +1048,7 @@
         ">+</button></div>"
       );
     }
-    h += todo.map(rowHtml).join("");
-    if (inCart.length) {
-      h +=
-        '<button class="carthead' +
-        (S.cartOpen ? " open" : "") +
-        '" data-act="toggle-cart">' +
-        ICON.cart +
-        "<span>No carrinho (" +
-        inCart.length +
-        ")</span>" +
-        ICON.down +
-        "</button>";
-      if (S.cartOpen) h += inCart.map(rowHtml).join("");
-    }
+    h += items.map(rowHtml).join("");
     h += "</div>";
     return h;
   }
@@ -1063,7 +1060,12 @@
       kind +
       '" placeholder="Adicionar item…" enterkeyhint="done"><button class="btn primary small" data-act="add-' +
       kind +
-      '">Adicionar</button></div>'
+      '">Adicionar</button>' +
+      '<button class="btn small catbtn" data-act="cats-' +
+      kind +
+      '" title="Adicionar por categoria" aria-label="Adicionar por categoria">' +
+      ICON.grid +
+      "<span>Categorias</span></button></div>"
     );
   }
   function progText(st) {
@@ -1091,11 +1093,50 @@
     var dbx = document.getElementById("donebox");
     if (dbx) dbx.innerHTML = doneBox(l);
     var b = document.getElementById("pbar"),
-      t = document.getElementById("ptxt"),
-      n = document.getElementById("npick");
+      t = document.getElementById("ptxt");
     if (b) b.style.width = st.pct + "%";
     if (t) t.textContent = progText(st);
-    if (n) n.textContent = st.pick;
+  }
+  // Coloca (toCart = true) ou tira (false) um item do carrinho.
+  // Antes de mudar de aba, o item faz uma animação "indo para o carrinho"
+  // (ou voltando), e aparece um aviso com "Desfazer".
+  function moveItem(id, toCart, row) {
+    var l = S.lists[S.openId];
+    // Ignora toques repetidos enquanto a animação ainda está rodando
+    if (row && (row.classList.contains("going") || row.classList.contains("goingback")))
+      return;
+    function apply(done) {
+      var i = findItem(l.items, id);
+      if (i < 0) return;
+      l.items[i].done = done;
+      markDirty("lists", S.openId);
+      render();
+      var tab = document.getElementById("carttab");
+      if (tab && done) {
+        tab.classList.remove("bump");
+        void tab.offsetWidth; // reinicia a animação do CSS
+        tab.classList.add("bump");
+      }
+    }
+    var reduce =
+      window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var it = l.items[findItem(l.items, id)];
+    var name = it ? it.name : "";
+    function after() {
+      apply(toCart);
+      toast(
+        toCart
+          ? "“" + name + "” foi para o carrinho"
+          : "“" + name + "” voltou para A pegar",
+        "Desfazer",
+        function () {
+          apply(!toCart);
+        },
+      );
+    }
+    if (!row || reduce) return after();
+    row.classList.add(toCart ? "going" : "goingback");
+    setTimeout(after, 420);
   }
   function viewTpl() {
     var t = S.templates[S.openId],
@@ -1290,7 +1331,7 @@
     markDirty("lists", id);
     S.view = "list";
     S.openId = id;
-    S.filter = "all";
+    S.filter = "todo";
     S.editItems = false;
     render();
     window.scrollTo(0, 0);
@@ -1330,19 +1371,7 @@
         "</div>" +
         // Categorias de itens pré-definidos (pode escolher várias)
         '<div class="field" style="margin:14px 0 6px"><span>Adicionar itens prontos <small data-m="ccount"></small></span></div>' +
-        '<div class="chips" data-m="cats">' +
-        CATEGORIES.map(function (c) {
-          return (
-            '<button type="button" class="chip" data-cat="' +
-            c.k +
-            '" aria-pressed="false">' +
-            c.emoji +
-            " " +
-            esc(c.label) +
-            "</button>"
-          );
-        }).join("") +
-        "</div>" +
+        catChipsHtml() +
         '<div class="btns"><button class="btn" data-m="no">Cancelar</button><button class="btn primary" data-m="ok">Criar lista</button></div>',
       function (s) {
         var box = s.querySelector("[data-m=opts]");
@@ -1352,18 +1381,10 @@
           sel = o.getAttribute("data-tid");
           box.innerHTML = opts();
         };
-        var picked = {};
         var ccount = s.querySelector("[data-m=ccount]");
-        s.querySelector("[data-m=cats]").onclick = function (e) {
-          var c = e.target.closest(".chip");
-          if (!c) return;
-          var k = c.getAttribute("data-cat");
-          picked[k] = !picked[k];
-          c.classList.toggle("on", picked[k]);
-          c.setAttribute("aria-pressed", picked[k] ? "true" : "false");
-          var n = catNames(picked).length;
+        var picked = bindCatChips(s, function (n) {
           ccount.textContent = n ? "· " + n + " itens" : "";
-        };
+        });
         s.querySelector("[data-m=no]").onclick = closeModal;
         s.querySelector("[data-m=ok]").onclick = function () {
           var n =
@@ -1374,6 +1395,91 @@
         };
       },
     );
+  }
+  // Etiquetas de categoria (usadas em "Nova lista" e no botão Categorias)
+  function catChipsHtml() {
+    return (
+      '<div class="chips" data-m="cats">' +
+      CATEGORIES.map(function (c) {
+        return (
+          '<button type="button" class="chip" data-cat="' +
+          c.k +
+          '" aria-pressed="false">' +
+          c.emoji +
+          " " +
+          esc(c.label) +
+          "</button>"
+        );
+      }).join("") +
+      "</div>"
+    );
+  }
+  // Liga os cliques nas etiquetas. Devolve o objeto "picked" (categorias
+  // marcadas), que é atualizado a cada toque; onChange recebe o nº de itens.
+  function bindCatChips(s, onChange) {
+    var picked = {};
+    s.querySelector("[data-m=cats]").onclick = function (e) {
+      var c = e.target.closest(".chip");
+      if (!c) return;
+      var k = c.getAttribute("data-cat");
+      picked[k] = !picked[k];
+      c.classList.toggle("on", picked[k]);
+      c.setAttribute("aria-pressed", picked[k] ? "true" : "false");
+      onChange(catNames(picked).length);
+    };
+    return picked;
+  }
+  // Botão "Categorias" dentro da lista/modelo: adiciona itens prontos
+  function categoryDialog(kind) {
+    var target = kind === "list" ? S.lists[S.openId] : S.templates[S.openId];
+    if (!target || S.readOnly) return;
+    openModal(
+      "<h3>Adicionar por categoria</h3>" +
+        "<p>Escolha uma ou mais categorias. Itens que já estão " +
+        (kind === "list" ? "na lista" : "no modelo") +
+        " não se repetem.</p>" +
+        catChipsHtml() +
+        '<div class="btns"><button class="btn" data-m="no">Cancelar</button>' +
+        '<button class="btn primary" data-m="ok" disabled>Adicionar</button></div>',
+      function (s) {
+        var ok = s.querySelector("[data-m=ok]");
+        var picked = bindCatChips(s, function () {
+          var novos = newCatNames(target, picked).length;
+          ok.disabled = !novos;
+          ok.textContent = novos
+            ? "Adicionar " + novos + " ite" + (novos > 1 ? "ns" : "m")
+            : "Adicionar";
+        });
+        s.querySelector("[data-m=no]").onclick = closeModal;
+        ok.onclick = function () {
+          var names = newCatNames(target, picked);
+          closeModal();
+          if (!names.length) return;
+          // Entram no topo (como o campo "Adicionar item…"), na ordem da categoria
+          var novos = names.map(function (n) {
+            return kind === "list"
+              ? { id: uid(), name: n, have: "", get: "", done: false }
+              : { id: uid(), name: n };
+          });
+          target.items = novos.concat(target.items);
+          markDirty(kind === "list" ? "lists" : "templates", S.openId);
+          if (kind === "list") S.filter = "todo"; // mostra a aba onde os itens entraram
+          render();
+          window.scrollTo(0, 0);
+          toast(names.length + " ite" + (names.length > 1 ? "ns adicionados" : "m adicionado"));
+        };
+      },
+    );
+  }
+  // Itens das categorias marcadas que ainda NÃO estão na lista/modelo
+  function newCatNames(target, picked) {
+    var have = {};
+    target.items.forEach(function (it) {
+      have[norm(it.name)] = 1;
+    });
+    return catNames(picked).filter(function (n) {
+      return !have[norm(n)];
+    });
   }
   // Junta os itens das categorias marcadas, sem repetir
   function catNames(picked) {
@@ -1832,7 +1938,7 @@
         extra: true, // adicionado à mão: conta como "a pegar" (ver isPick)
       });
       markDirty("lists", S.openId);
-      if (S.filter === "pick") S.filter = "all";
+      S.filter = "todo"; // mostra a aba onde o item novo entrou
     } else {
       var t = S.templates[S.openId];
       if (!addNames(t, [v])) {
@@ -1887,7 +1993,7 @@
     } else if (act === "open-list") {
       S.view = "list";
       S.openId = id;
-      S.filter = "all";
+      S.filter = "todo";
       S.editItems = false;
       render();
       window.scrollTo(0, 0);
@@ -1933,10 +2039,7 @@
       var l = S.lists[S.openId],
         i = findItem(l.items, id);
       if (i < 0) return;
-      l.items[i].done = !l.items[i].done;
-      markDirty("lists", S.openId);
-      // Redesenha a tela para o item mudar de seção (lista ↔ "No carrinho")
-      render();
+      moveItem(id, !l.items[i].done, el.closest(".row"));
     } else if (act === "qty-inc" || act === "qty-dec") {
       if (S.readOnly) return;
       var lq = S.lists[S.openId],
@@ -1955,9 +2058,6 @@
       if (inpq) inpq.value = itq[fq];
       if (rowq) rowq.classList.toggle("pick", isPick(itq) && !itq.done);
       updateProgress();
-    } else if (act === "toggle-cart") {
-      S.cartOpen = !S.cartOpen;
-      render();
     } else if (act === "del-item") {
       var l2 = S.lists[S.openId],
         j = findItem(l2.items, id);
@@ -1973,6 +2073,10 @@
       addFromInput("list");
     } else if (act === "add-tpl") {
       addFromInput("tpl");
+    } else if (act === "cats-list") {
+      categoryDialog("list");
+    } else if (act === "cats-tpl") {
+      categoryDialog("tpl");
     } else if (act === "tpl-up" || act === "tpl-down") {
       var t = S.templates[S.openId],
         k = findItem(t.items, id),
