@@ -11,6 +11,13 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>',
     pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+    share:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>',
+    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a8 8 0 01-11.8 7L4 20l1.5-4.1A8 8 0 1120 11.5z"/></svg>',
+    send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4 18-7z"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+    sms: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4V5z"/><path d="M8 10h8M8 13h5"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>',
     menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
     cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2a1.8 1.8 0 001.8 1.4h8.4a1.8 1.8 0 001.8-1.4L21.5 7H6"/></svg>',
   };
@@ -166,13 +173,16 @@
             })
             .slice(0, 1000)
             .map(function (o) {
-              return {
+              var item = {
                 id: str(o.id, 40) || uid(),
                 name: str(o.name),
                 have: str(o.have, 20),
                 get: str(o.get, 20),
                 done: !!o.done,
               };
+              // Preserva a marcação de item adicionado à mão (ver isPick)
+              if (o.extra) item.extra = true;
+              return item;
             })
         : [],
     };
@@ -732,6 +742,7 @@
       "<h3>" +
         esc(l.name) +
         '</h3><div class="menu">' +
+        '<button data-m="share">Compartilhar lista<small>WhatsApp, e-mail…</small></button>' +
         '<button data-m="rename">Renomear lista</button>' +
         '<button data-m="dup">Duplicar lista<small>com quantidades</small></button>' +
         '<button data-m="base">Nova lista a partir desta<small>sem quantidades</small></button>' +
@@ -743,7 +754,8 @@
           if (!b) return;
           var m = b.getAttribute("data-m");
           closeModal();
-          if (m === "rename") renameList(id);
+          if (m === "share") shareDialog(id);
+          else if (m === "rename") renameList(id);
           else if (m === "dup") duplicateList(id);
           else if (m === "base") newListFromList(id);
           else if (m === "tpl") saveListAsTemplate(id);
@@ -1319,24 +1331,115 @@
       }
     });
   }
-  function listText(l) {
-    var picks = l.items.filter(function (it) {
-      return isPick(it) && !it.done;
-    });
-    var arr = picks.length
-      ? picks
-      : l.items.filter(function (it) {
-          return !it.done;
-        });
+  // Texto da lista para compartilhar.
+  // mode "pick": só o que falta pegar; mode "all": a lista inteira (pegos com ✓)
+  function listText(l, mode) {
+    var arr;
+    if (mode === "all") arr = l.items;
+    else {
+      var picks = l.items.filter(function (it) {
+        return isPick(it) && !it.done;
+      });
+      arr = picks.length
+        ? picks
+        : l.items.filter(function (it) {
+            return !it.done;
+          });
+    }
     return (
       "🛒 " +
       l.name +
       "\n" +
       arr
         .map(function (it) {
-          return "• " + it.name + (isPick(it) ? " — " + it.get.trim() : "");
+          var q = String(it.get || "").trim();
+          return (
+            (it.done ? "✓ " : "• ") +
+            it.name +
+            (q && qnum(q) !== 0 ? " — " + q : "")
+          );
         })
         .join("\n")
+    );
+  }
+  // Tela "Compartilhar lista": WhatsApp, Telegram, e-mail, SMS, copiar
+  // e (no celular) o menu de compartilhar do próprio sistema.
+  function shareDialog(id) {
+    var l = S.lists[id];
+    if (!l) return;
+    var mode = "pick";
+    var appUrl = location.origin + location.pathname;
+    function txt() {
+      return listText(l, mode);
+    }
+    function enc(s) {
+      return encodeURIComponent(s);
+    }
+    var opts = [
+      { k: "whatsapp", label: "WhatsApp", icon: ICON.chat },
+      { k: "telegram", label: "Telegram", icon: ICON.send },
+      { k: "email", label: "E-mail", icon: ICON.mail },
+      { k: "sms", label: "SMS", icon: ICON.sms },
+      { k: "copy", label: "Copiar", icon: ICON.copy },
+    ];
+    if (navigator.share) opts.push({ k: "native", label: "Mais…", icon: ICON.share });
+    openModal(
+      "<h3>Compartilhar lista</h3>" +
+        '<div class="seg sharemode" data-m="mode">' +
+        '<button data-v="pick" class="on">A pegar</button>' +
+        '<button data-v="all">Lista completa</button></div>' +
+        '<pre class="sharepreview" data-m="prev"></pre>' +
+        '<div class="sharegrid">' +
+        opts
+          .map(function (o) {
+            return (
+              '<button data-k="' +
+              o.k +
+              '"><span class="sic">' +
+              o.icon +
+              "</span>" +
+              o.label +
+              "</button>"
+            );
+          })
+          .join("") +
+        "</div>",
+      function (s) {
+        var prev = s.querySelector("[data-m=prev]");
+        prev.textContent = txt();
+        s.querySelector("[data-m=mode]").onclick = function (e) {
+          var b = e.target.closest("button");
+          if (!b) return;
+          mode = b.getAttribute("data-v");
+          [].forEach.call(this.children, function (x) {
+            x.classList.toggle("on", x === b);
+          });
+          prev.textContent = txt();
+        };
+        s.querySelector(".sharegrid").onclick = function (e) {
+          var b = e.target.closest("button");
+          if (!b) return;
+          var k = b.getAttribute("data-k"),
+            t = txt();
+          if (k === "copy") {
+            closeModal();
+            copyText(t);
+          } else if (k === "native") {
+            navigator.share({ title: l.name, text: t }).catch(function () {});
+          } else if (k === "whatsapp") {
+            window.open("https://wa.me/?text=" + enc(t), "_blank");
+          } else if (k === "telegram") {
+            window.open(
+              "https://t.me/share/url?url=" + enc(appUrl) + "&text=" + enc(t),
+              "_blank",
+            );
+          } else if (k === "email") {
+            location.href = "mailto:?subject=" + enc(l.name) + "&body=" + enc(t);
+          } else if (k === "sms") {
+            location.href = "sms:?&body=" + enc(t);
+          }
+        };
+      },
     );
   }
   function copyText(txt) {
@@ -1388,7 +1491,7 @@
       "<h3>" +
         esc(l.name) +
         '</h3><div class="menu">' +
-        '<button data-m="copy">Copiar itens para enviar (WhatsApp etc.)</button>' +
+        '<button data-m="share">Compartilhar lista<small>WhatsApp, e-mail…</small></button>' +
         '<button data-m="rename"' +
         ro +
         ">Renomear lista</button>" +
@@ -1420,7 +1523,7 @@
           if (!b || b.disabled) return;
           var m = b.getAttribute("data-m");
           closeModal();
-          if (m === "copy") copyText(listText(l));
+          if (m === "share") shareDialog(S.openId);
           else if (m === "rename") renameList(S.openId);
           else if (m === "uncheck") {
             l.items.forEach(function (it) {

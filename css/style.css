@@ -530,6 +530,59 @@ button {
     transform: translateX(-100%);
   }
 }
+/* Tela "Compartilhar lista" */
+.sharemode {
+  display: flex;
+  margin: 6px 0 10px;
+}
+.sharemode button {
+  flex: 1;
+}
+.sharepreview {
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 0 0 14px;
+  max-height: 170px;
+  overflow: auto;
+  color: var(--muted);
+}
+.sharegrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.sharegrid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 4px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.sharegrid button:hover {
+  background: var(--line2);
+}
+.sic {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+}
+.sic svg {
+  width: 22px;
+  height: 22px;
+}
 /* "Excluir concluídas": link discreto no fim da página */
 .cleanup {
   text-align: center;
